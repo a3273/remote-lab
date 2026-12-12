@@ -1,0 +1,50 @@
+
+name: Remote Python Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      script_path:
+        description: "Python file inside lab/"
+        required: true
+        default: "lab/smoke_test.py"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  run-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate script
+        shell: bash
+        env:
+          SCRIPT_PATH: ${{ inputs.script_path }}
+        run: |
+          set -euo pipefail
+          case "$SCRIPT_PATH" in
+            lab/*.py) ;;
+            *) echo "Only Python files inside lab/ allowed"; exit 1 ;;
+          esac
+          case "/$SCRIPT_PATH/" in
+            *"/../"*) echo "Invalid path"; exit 1 ;;
+          esac
+          test -f "$SCRIPT_PATH"
+
+      - name: Execute Python
+        shell: bash
+        env:
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          PYTHONUNBUFFERED: "1"
+        run: python "$SCRIPT_PATH"
