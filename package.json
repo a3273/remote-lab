@@ -1,0 +1,8 @@
+{
+  "name": "remote-lab-playwright",
+  "private": true,
+  "description": "Playwright tests executed on GitHub-hosted runners",
+  "scripts": {
+    "test:browser": "playwright test"
+  }
+}
