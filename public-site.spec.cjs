@@ -12,8 +12,7 @@ function isPrivateIPv4(address) {
   const [a, b] = parts;
   return a === 0 || a === 10 || a === 127 ||
     (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
-    a >= 224;
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
 }
 
 function isPrivateIPv6(address) {
@@ -26,6 +25,7 @@ function isPrivateIPv6(address) {
 async function assertPublicHttpUrl(raw) {
   const url = new URL(raw);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP/HTTPS requests are allowed');
+  if (url.username || url.password) throw new Error('URLs containing credentials are not allowed');
   const host = url.hostname.toLowerCase();
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host === 'metadata.google.internal') {
     throw new Error(`Local/private hostname blocked: ${host}`);
@@ -49,12 +49,9 @@ test('loads the requested public website and captures a screenshot', async ({ pa
   expect(target, 'TARGET_URL input is required').toBeTruthy();
   await assertPublicHttpUrl(target);
 
-  // Validate every browser request, including redirects and subresources.
   await page.route('**/*', async (route) => {
     const requestUrl = route.request().url();
-    if (!requestUrl.startsWith('http://') && !requestUrl.startsWith('https://')) {
-      return route.continue();
-    }
+    if (!requestUrl.startsWith('http://') && !requestUrl.startsWith('https://')) return route.continue();
     try {
       await assertPublicHttpUrl(requestUrl);
       await route.continue();

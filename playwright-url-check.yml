@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target_url:
-        description: 'Public website URL to test (HTTP/HTTPS only; no private/internal hosts)'
+        description: 'Public website URL to test (HTTP/HTTPS only)'
         required: true
         default: 'https://example.com'
         type: string
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Checkout remote-lab
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -33,7 +33,17 @@ jobs:
         shell: bash
         env:
           TARGET_URL: ${{ inputs.target_url }}
-        run: node -e "const u=new URL(process.env.TARGET_URL); if(!['http:','https:'].includes(u.protocol)) throw new Error('Only http/https URLs are allowed'); const h=u.hostname.toLowerCase(); if(h==='localhost'||h.endsWith('.localhost')||h.endsWith('.local')||h.endsWith('.internal')||h==='metadata.google.internal') throw new Error('Private/local hosts are not allowed'); if(require('node:net').isIP(h)) throw new Error('IP-literal targets are not allowed; use a public DNS hostname'); console.log('Target URL format accepted:',u.origin)"
+        run: |
+          node <<'NODE'
+          const net = require('node:net');
+          const raw = process.env.TARGET_URL;
+          const u = new URL(raw);
+          if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Only HTTP/HTTPS URLs are allowed');
+          const h = u.hostname.toLowerCase();
+          if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h === 'metadata.google.internal') throw new Error('Local/private hostnames are not allowed');
+          if (net.isIP(h)) throw new Error('Use a public DNS hostname, not an IP literal');
+          console.log(`Target URL accepted: ${u.origin}`);
+          NODE
 
       - name: Install Playwright
         run: |
@@ -45,7 +55,7 @@ jobs:
           TARGET_URL: ${{ inputs.target_url }}
         run: npx playwright test
 
-      - name: Upload screenshot and report
+      - name: Upload screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
